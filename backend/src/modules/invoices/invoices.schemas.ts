@@ -8,7 +8,8 @@ export const InvoiceStatusEnum = z.enum(['DRAFT', 'SENT', 'PAID', 'OVERDUE', 'CA
 export const lineItemSchema = z.object({
   description: z.string().trim().min(1, 'Description required').max(300),
   quantity: z.coerce.number().int().positive().max(10000).default(1),
-  unitPrice: z.coerce.number().int().nonnegative().max(1_000_000_000),
+  // May be fractional: a booking total split per person (₹25,000 / 3) — line totals are rounded.
+  unitPrice: z.coerce.number().nonnegative().max(1_000_000_000),
   // Tax-invoice extras — optional, rendered only when present.
   fromDate: z.preprocess(emptyToUndefined, z.coerce.date().optional()),
   toDate: z.preprocess(emptyToUndefined, z.coerce.date().optional()),

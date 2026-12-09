@@ -64,6 +64,15 @@ router.patch(
   }),
 );
 
+router.post(
+  '/:id/refresh-from-booking',
+  validate({ params: invoiceIdParam }),
+  asyncHandler(async (req: Request, res: Response) => {
+    await checkAccess(req);
+    res.json(await service.refreshFromBooking(req.auth!.organizationId, req.params.id));
+  }),
+);
+
 router.delete(
   '/:id',
   validate({ params: invoiceIdParam }),

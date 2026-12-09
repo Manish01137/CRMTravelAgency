@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
-import { ArrowLeft, Pencil, Printer } from 'lucide-react';
+import { ArrowLeft, Pencil, Printer, RefreshCw } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import type { Invoice, InvoiceStatus } from '@/types';
@@ -178,6 +178,12 @@ function tourDateCell(fromDate?: string | null, toDate?: string | null): ReactNo
   return formatDate(fromDate ?? toDate);
 }
 
+/** Per-person price; shows paise only when the total doesn't split evenly. */
+function perPerson(amount: number, currency: string): string {
+  if (Number.isInteger(amount)) return formatCurrency(amount, currency);
+  return new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: 2 }).format(amount);
+}
+
 /* ----------------------------------- Page ----------------------------------- */
 
 /**
@@ -208,6 +214,17 @@ export function InvoiceViewPage() {
     onError: () => toast.error('Could not update status'),
   });
 
+  const refreshMutation = useMutation({
+    mutationFn: () => api.post<Invoice>(`/invoices/${id}/refresh-from-booking`),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['invoice', id], updated);
+      queryClient.invalidateQueries({ queryKey: ['invoices'] });
+      queryClient.invalidateQueries({ queryKey: ['booking', updated.bookingId] });
+      toast.success('Invoice updated from the booking');
+    },
+    onError: (err) => toast.error(err instanceof ApiError ? err.message : 'Could not update the invoice'),
+  });
+
   const invoice = invoiceQuery.data;
 
   if (invoiceQuery.isLoading) {
@@ -231,7 +248,7 @@ export function InvoiceViewPage() {
 
   const st = INVOICE_STATUS_STYLES[invoice.status];
   const org = organization;
-  const remaining = invoice.total - invoice.advanceAmount;
+  const remaining = Math.max(0, invoice.total - invoice.advanceAmount);
   const hasPaymentBox = !!(org?.bankName || org?.bankAccountNumber || org?.ifscCode || org?.gstin || org?.pan || org?.stateCode || org?.hsnCode);
 
   return (
@@ -241,7 +258,17 @@ export function InvoiceViewPage() {
         <Button variant="ghost" onClick={() => navigate(-1)}>
           <ArrowLeft /> Back
         </Button>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {invoice.bookingId && (
+            <Button
+              variant="outline"
+              onClick={() => refreshMutation.mutate()}
+              disabled={refreshMutation.isPending}
+              title="Take the persons, amount, dates and advance paid from the booking again"
+            >
+              {refreshMutation.isPending ? <Spinner /> : <RefreshCw />} Update from booking
+            </Button>
+          )}
           <Button variant="outline" onClick={() => setEditOpen(true)}>
             <Pencil /> Edit details
           </Button>
@@ -361,10 +388,10 @@ export function InvoiceViewPage() {
                 <td className="border border-black px-2 py-1.5 align-top">{item.sharingCapacity}</td>
                 <td className="border border-black px-2 py-1.5 text-right align-top">{item.quantity}</td>
                 <td className="border border-black px-2 py-1.5 text-right align-top">
-                  {formatCurrency(item.unitPrice, invoice.currency)}
+                  {perPerson(item.unitPrice, invoice.currency)}
                 </td>
                 <td className="border border-black px-2 py-1.5 text-right align-top">
-                  {formatCurrency(item.quantity * item.unitPrice, invoice.currency)}
+                  {formatCurrency(Math.round(item.quantity * item.unitPrice), invoice.currency)}
                 </td>
               </tr>
             ))}
