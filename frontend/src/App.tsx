@@ -1,5 +1,7 @@
+import { useEffect } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { onLinktreeDomain, LINKTREE_DOMAIN } from '@/lib/linktreeDomain';
 import { Toaster } from 'sonner';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { AppShell } from '@/components/layout/AppShell';
@@ -209,7 +211,47 @@ function AppRoutes() {
   );
 }
 
+/**
+ * Opened on the shared LinkTree domain: only public pages, no login / CRM.
+ *   /<agency-slug>  → that agency's LinkTree
+ *   /p/:id, /p/:id/pdf, /site/:slug → the trip pages / brochures it links to
+ * The bare domain (and anything unknown) goes to joinetra.com.
+ */
+function GoToMainSite() {
+  useEffect(() => window.location.replace('https://joinetra.com'), []);
+  return null;
+}
+
+function LinktreeDomainRoutes() {
+  return (
+    <Routes>
+      <Route path="/p/:id" element={<PublicPackagePage />} />
+      <Route path="/p/:id/pdf" element={<PackageBrochurePage />} />
+      <Route path="/site/:slug" element={<SitePage />} />
+      <Route path="/linktree/:slug" element={<LinktreePage />} />
+      <Route path="/:slug" element={<LinktreePage />} />
+      <Route path="*" element={<GoToMainSite />} />
+    </Routes>
+  );
+}
+
+// One address per link: www.<domain>/x → <domain>/x.
+if (onLinktreeDomain() && window.location.hostname.startsWith('www.')) {
+  window.location.replace(`https://${LINKTREE_DOMAIN}${window.location.pathname}${window.location.search}`);
+}
+const linktreeHost = onLinktreeDomain();
+
 export default function App() {
+  if (linktreeHost) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <BrowserRouter>
+          <LinktreeDomainRoutes />
+          <Toaster richColors position="top-right" closeButton />
+        </BrowserRouter>
+      </QueryClientProvider>
+    );
+  }
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>

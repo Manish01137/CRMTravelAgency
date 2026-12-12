@@ -58,13 +58,20 @@ services:
   certbot:
     image: certbot/certbot
     container_name: crm_certbot
+    restart: unless-stopped
+    environment:
+      # The shared LinkTree domain (<domain>/<agency-slug>) — must match
+      # LINKTREE_DOMAIN in frontend/src/lib/linktreeDomain.ts. Empty = off.
+      LINKTREE_DOMAIN: "triptree.link"
     volumes:
       - certbot_www:/var/www/certbot
       - certbot_conf:/etc/letsencrypt
-    # No `command` here — this container's job is just to hold the shared
-    # volumes ready. Run the actual certbot command manually (see
-    # DEPLOYMENT_VPS.md), then set up the renewal cron the doc describes.
-    entrypoint: ["/bin/sh", "-c", "trap exit TERM; while :; do sleep 12h; done"]
+      - ./nginx/certbot-domains.sh:/usr/local/bin/certbot-domains.sh:ro
+    # Gets the SSL certificate for the LinkTree domain automatically and
+    # renews certificates (see nginx/certbot-domains.sh). The main
+    # joinetra.com certificate was issued by hand (DEPLOYMENT_VPS.md); the
+    # weekly renewal cron there still restarts nginx so it picks up renewals.
+    entrypoint: ["/bin/sh", "/usr/local/bin/certbot-domains.sh"]
 
 volumes:
   crm_redis_data:

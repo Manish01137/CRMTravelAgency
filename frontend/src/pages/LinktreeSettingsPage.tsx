@@ -18,6 +18,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { ImageUpload } from '@/components/ui/image-upload';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { copyToClipboard } from '@/lib/share';
+import { linktreeUrl } from '@/lib/linktreeDomain';
 
 const FONTS: { value: LinktreeFont; label: string }[] = [
   { value: 'figtree', label: 'Figtree — clean & modern' },
@@ -78,7 +79,7 @@ export function LinktreeSettingsPage() {
   });
 
   const backgroundType = watch('backgroundType');
-  const publicUrl = organization ? `${window.location.origin}/linktree/${organization.slug}` : '';
+  const publicUrl = organization ? linktreeUrl(organization.slug) : '';
 
   const mutation = useMutation({
     mutationFn: (v: FormValues) =>
